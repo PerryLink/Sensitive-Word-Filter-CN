@@ -25,13 +25,15 @@
 ### Installation
 
 ```bash
-pip install sensitive-word-filter-cn
+pip install "git+https://github.com/PerryLink/Sensitive-Word-Filter-CN.git"
+# (installs from source; not yet on PyPI)
 ```
 
 Or with Poetry:
 
 ```bash
-poetry add sensitive-word-filter-cn
+poetry add git+https://github.com/PerryLink/Sensitive-Word-Filter-CN.git
+# (installs from source; not yet on PyPI)
 ```
 
 ### Basic Usage
@@ -192,13 +194,15 @@ Licensed under the [Apache License 2.0](LICENSE).
 ### 安装
 
 ```bash
-pip install sensitive-word-filter-cn
+pip install "git+https://github.com/PerryLink/Sensitive-Word-Filter-CN.git"
+# （PyPI 未发布，源码直装）
 ```
 
 或使用 Poetry：
 
 ```bash
-poetry add sensitive-word-filter-cn
+poetry add git+https://github.com/PerryLink/Sensitive-Word-Filter-CN.git
+# （PyPI 未发布，源码直装）
 ```
 
 ### 基本用法
