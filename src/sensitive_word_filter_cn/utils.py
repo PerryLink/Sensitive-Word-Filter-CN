@@ -24,7 +24,15 @@ def normalize_text(text: str) -> Tuple[str, Dict[int, int]]:
 
 
 def to_pinyin_variants(text: str) -> List[str]:
-    """生成拼音变体"""
+    """生成拼音变体。
+
+    仅对包含至少两个汉字的词生成拼音变体：单字词的拼音（尤其是单个首字母）
+    在普通英文文本中误报率过高，因此不参与匹配。拉丁文本原样返回空列表。
+    """
+    chinese_chars = [char for char in text if is_chinese_char(char)]
+    if len(chinese_chars) < 2:
+        return []
+
     variants = []
 
     # 全拼
@@ -39,7 +47,8 @@ def to_pinyin_variants(text: str) -> List[str]:
     first_letters = ''.join(lazy_pinyin(text, style=Style.FIRST_LETTER))
     variants.append(first_letters)
 
-    return variants
+    # 去重并保持顺序，避免同一个变体重复进入匹配层
+    return list(dict.fromkeys(variants))
 
 
 def to_traditional_simplified(text: str) -> Tuple[str, str]:

@@ -90,6 +90,9 @@ filter.contains("你是个sg")       # initials     → True
 filter.contains("你是个sha gua")  # spaced pinyin → True
 ```
 
+Latin/pinyin variants are matched only at ASCII word boundaries, so `sg` will not match inside
+English words such as `msg`. Single-character sensitive words do not generate pinyin variants.
+
 #### Symbol Interference Handling
 
 ```python
@@ -258,6 +261,9 @@ filter.contains("你是个shagua")   # 全拼  → True
 filter.contains("你是个sg")       # 首字母 → True
 filter.contains("你是个sha gua")  # 带空格 → True
 ```
+
+拉丁/拼音变体只在 ASCII 词边界处匹配，因此 `sg` 不会命中英文单词 `msg` 内部；
+单字敏感词不会生成拼音变体。
 
 #### 符号干扰处理
 

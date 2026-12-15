@@ -2,8 +2,10 @@
 
 import click
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 from rich.progress import track
+from rich.text import Text
 from pathlib import Path
 from .core import SensitiveWordFilter
 
@@ -29,8 +31,8 @@ def filter(text, wordlist, replacement):
         filter_obj.load_from_file(wordlist)
 
     result = filter_obj.filter(text, replacement)
-    console.print(f"\n[bold cyan]原文:[/bold cyan] {text}")
-    console.print(f"[bold green]过滤后:[/bold green] {result}")
+    console.print(f"\n[bold cyan]原文:[/bold cyan] {escape(text)}")
+    console.print(f"[bold green]过滤后:[/bold green] {escape(result)}")
 
 
 @main.command()
@@ -52,6 +54,17 @@ def find(text, wordlist, highlight):
 
     console.print(f"\n[bold red]发现 {len(matches)} 个敏感词:[/bold red]\n")
 
+    if highlight:
+        highlighted = Text()
+        last_end = 0
+        for match in sorted(matches, key=lambda item: item.start):
+            highlighted.append(text[last_end:match.start])
+            highlighted.append(text[match.start:match.end], style="bold red")
+            last_end = match.end
+        highlighted.append(text[last_end:])
+        console.print(highlighted)
+        console.print()
+
     table = Table(show_header=True)
     table.add_column("敏感词", style="red")
     table.add_column("位置", style="cyan")
@@ -59,9 +72,9 @@ def find(text, wordlist, highlight):
 
     for match in matches:
         table.add_row(
-            match.word,
+            escape(match.word),
             f"{match.start}-{match.end}",
-            text[match.start:match.end]
+            escape(text[match.start:match.end])
         )
 
     console.print(table)
@@ -89,9 +102,9 @@ def batch(input_file, wordlist, output, replacement):
     if output:
         with open(output, 'w', encoding='utf-8') as f:
             f.writelines(results)
-        console.print(f"[green]✓ 已保存到 {output}[/green]")
+        console.print(f"[green]✓ 已保存到 {escape(str(output))}[/green]")
     else:
-        console.print(''.join(results))
+        console.print(escape(''.join(results)))
 
 
 @main.command()
@@ -154,9 +167,10 @@ def interactive(wordlist):
 
             matches = filter_obj.find_all(text)
             if matches:
-                console.print(f"[red]发现 {len(matches)} 个敏感词: {[m.word for m in matches]}[/red]")
+                words = ', '.join(m.word for m in matches)
+                console.print(f"[red]发现 {len(matches)} 个敏感词: {escape(words)}[/red]")
                 filtered = filter_obj.filter(text)
-                console.print(f"[green]过滤后: {filtered}[/green]\n")
+                console.print(f"[green]过滤后: {escape(filtered)}[/green]\n")
             else:
                 console.print("[green]✓ 未发现敏感词[/green]\n")
 

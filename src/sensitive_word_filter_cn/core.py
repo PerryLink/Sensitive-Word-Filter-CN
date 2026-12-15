@@ -1,5 +1,6 @@
 """DFA算法核心实现"""
 
+import re
 from dataclasses import dataclass
 from typing import List, Optional, Dict
 from .utils import normalize_text, to_pinyin_variants, to_traditional_simplified
@@ -32,6 +33,10 @@ class SensitiveWordFilter:
         self.word_count = 0
         self._enable_pinyin = True
         self._enable_variant = True
+        # 拼音变体与中文 DFA 分离：拉丁字母变体只在 ASCII 词边界处匹配，
+        # 避免 "sg" 命中 "msg"、"s" 命中 "simple" 这类英文误报。
+        self._pinyin_variants: Dict[str, str] = {}
+        self._pinyin_regex = None
 
     def add_word(self, word: str):
         """添加单个敏感词"""
@@ -51,7 +56,10 @@ class SensitiveWordFilter:
         # 添加拼音变体
         if self._enable_pinyin:
             variants = to_pinyin_variants(word)
-            words_to_add.extend(variants)
+            for variant in variants:
+                if variant:
+                    self._pinyin_variants[variant.lower()] = word
+            self._pinyin_regex = None
 
         for w in words_to_add:
             self._add_to_tree(w.lower(), word)
@@ -82,7 +90,9 @@ class SensitiveWordFilter:
     def contains(self, text: str) -> bool:
         """判断文本是否包含敏感词"""
         normalized, _ = normalize_text(text)
-        return self._search(normalized) is not None
+        if self._search(normalized) is not None:
+            return True
+        return bool(self._find_pinyin_matches(text))
 
     def find_all(self, text: str) -> List[Match]:
         """查找所有敏感词"""
@@ -101,7 +111,8 @@ class SensitiveWordFilter:
             else:
                 i += 1
 
-        return matches
+        matches.extend(self._find_pinyin_matches(text))
+        return self._resolve_matches(matches)
 
     def filter(self, text: str, replacement='*') -> str:
         """过滤敏感词并替换"""
@@ -111,9 +122,54 @@ class SensitiveWordFilter:
 
         result = list(text)
         for match in reversed(matches):
-            result[match.start:match.end] = replacement * (match.end - match.start)
+            length = match.end - match.start
+            # 单字符替换符保持按匹配长度遮盖；多字符替换串只插入一次，
+            # 否则 "[X]" 会被按长度重复成 "[X][X]"。
+            replacement_text = replacement * length if len(replacement) == 1 else replacement
+            result[match.start:match.end] = replacement_text
 
         return ''.join(result)
+
+    def _build_pinyin_regex(self):
+        """构建带 ASCII 词边界的拼音变体匹配正则。"""
+        variants = sorted(self._pinyin_variants, key=len, reverse=True)
+        if not variants:
+            return None
+        pattern = '|'.join(re.escape(variant) for variant in variants)
+        return re.compile(
+            rf'(?<![A-Za-z0-9_])(?:{pattern})(?![A-Za-z0-9_])',
+            re.IGNORECASE,
+        )
+
+    def _find_pinyin_matches(self, text: str) -> List[Match]:
+        """在原始文本中按 ASCII 词边界查找拼音变体。"""
+        if not self._pinyin_variants:
+            return []
+        if self._pinyin_regex is None:
+            self._pinyin_regex = self._build_pinyin_regex()
+        if self._pinyin_regex is None:
+            return []
+
+        matches = []
+        for found in self._pinyin_regex.finditer(text):
+            word = self._pinyin_variants.get(found.group().lower())
+            if word is not None:
+                matches.append(Match(word=word, start=found.start(), end=found.end()))
+        return matches
+
+    @staticmethod
+    def _resolve_matches(matches: List[Match]) -> List[Match]:
+        """合并中文字符匹配与拼音匹配，保留不重叠的最长匹配。"""
+        if not matches:
+            return []
+        ordered = sorted(matches, key=lambda match: (match.start, -(match.end - match.start)))
+        result = []
+        last_end = -1
+        for match in ordered:
+            if match.start >= last_end:
+                result.append(match)
+                last_end = match.end
+        return result
 
     def _search(self, text: str) -> Optional[str]:
         """快速检测是否包含敏感词"""
